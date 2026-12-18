@@ -5,11 +5,15 @@ Usage: python -m kbsync [OUT_DIR]   (default: articles/; honours MAX_ARTICLES)
 
 import logging
 import os
+import re
 import sys
 from pathlib import Path
 
 from kbsync.markdown import write_article
 from kbsync.zendesk import fetch_articles
+
+# Only files this command wrote (`<id>-<slug>.md`) are removed before a run.
+ARTICLE_FILE_RE = re.compile(r"^\d+(-[a-z0-9-]+)?\.md$")
 
 
 def main(argv: list[str]) -> int:
@@ -21,7 +25,8 @@ def main(argv: list[str]) -> int:
 
     out_dir.mkdir(parents=True, exist_ok=True)
     for stale in out_dir.glob("*.md"):
-        stale.unlink()
+        if ARTICLE_FILE_RE.match(stale.name):
+            stale.unlink()
     for article in articles:
         write_article(article, out_dir)
     logging.info("wrote %d articles to %s", len(articles), out_dir)
