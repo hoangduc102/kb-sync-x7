@@ -49,7 +49,7 @@ To set up a video wall for use in the Video Wall app, you’ll need:
 
 With the Video Wall app, you can push content to multiple screens at once. There are a few things to keep in mind:
 
-- The ProMax Player is our ***most recommended***option if you're looking to use a video wall with digital signage. It allows for 4K video per screen and our full range of options, with up to four screens usable in any orientation.
+- The ProMax Player is our ***most recommended*** option if you're looking to use a video wall with digital signage. It allows for 4K video per screen and our full range of options, with up to four screens usable in any orientation.
 - The Pro Player can handle up to 3 screens at a time, at 1080p max resolution.
 - You are unable to output to multiple screens at once without the Video Wall app.
 
@@ -99,7 +99,7 @@ Navigate to **Advanced → More**, then find the **Video Wall** option and hit *
 
 You’ll be prompted to add this add-on to your subscription.
 
-> **NOTE:** The Video Wall option will only appear if an OptiSigns Pro Player is attached to the screen.
+> **Note:** The Video Wall option will only appear if an OptiSigns Pro Player is attached to the screen.
 
 ---
 
@@ -113,8 +113,7 @@ You’ll be prompted to select the number of screens and their orientation:
 
 ![](https://support.optisigns.com/hc/article_attachments/40326717838739)
 
-> **Note:**
-> **4 Screens**are only available using the **OptiSigns ProMax Player.**The regular Pro Player can handle 2 or 3 screens.
+> **Note:** **4 Screens** are only available using the **OptiSigns ProMax Player.** The regular Pro Player can handle 2 or 3 screens.
 
 Once selected, you’ll have a couple options: you can build a basic video wall, or create a continuous one.
 
@@ -140,7 +139,7 @@ Clicking the **Gear** icon will lead you to this screen:
 
 ![picture of video wall configs menu with audio zone and primary zone options](https://support.optisigns.com/hc/article_attachments/33382521817235)
 
-**Audio Zone** - Lets you choose which screen the audio will come from. This can be **All**, or any one of the **HDMI ports**you've assigned a screen to.
+**Audio Zone** - Lets you choose which screen the audio will come from. This can be **All**, or any one of the **HDMI ports** you've assigned a screen to.
 
 **Primary Zone** - Setting one of your screens as a Primary Zone will provide a better experience or smoother content transition when you need to coordinate contents in different zones and put use the video wall app in a playlist.
 

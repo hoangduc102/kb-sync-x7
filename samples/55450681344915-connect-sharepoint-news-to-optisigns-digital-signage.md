@@ -37,8 +37,7 @@ SharePoint News offers two ways to connect, and you choose between them in the a
 - **Direct Login Method** - This connects you through a single person's Microsoft Account. This is best for getting started quickly, or a single SharePoint site that one person owns.
 - **Service Principal Method** - This connects you through a Service Principal, which is an application belonging to a larger organization. This is best for anything long-lived or needing security permissions, and allows your site to keep working even if staff change roles, change passwords, or leave.
 
-> **Important:**
-> **Direct Login** is selected by default. If you want the Service Principal method, you must switch to it — and setting it up is done by a Microsoft tenant administrator, not by an individual user. If you do not administer your organisation's Microsoft tenant, send this article to whoever does.
+> **Important:** **Direct Login** is selected by default. If you want the Service Principal method, you must switch to it — and setting it up is done by a Microsoft tenant administrator, not by an individual user. If you do not administer your organisation's Microsoft tenant, send this article to whoever does.
 
 ---
 
