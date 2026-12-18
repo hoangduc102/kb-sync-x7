@@ -1,0 +1,9 @@
+.env
+__pycache__/
+.venv/
+docs/assignment.md
+CLAUDE.md
+.claude/
+docs/specs/
+docs/agents/
+docs/adr/
