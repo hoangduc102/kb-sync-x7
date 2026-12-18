@@ -1,0 +1,7 @@
+{
+  "id": 55450681344915,
+  "title": "Connect SharePoint News to OptiSigns Digital Signage",
+  "html_url": "https://support.optisigns.com/hc/en-us/articles/55450681344915-Connect-SharePoint-News-to-OptiSigns-Digital-Signage",
+  "draft": false,
+  "body": "<figure class=\"wysiwyg-table wysiwyg-table-align-left\"><table style=\"margin-left: 0px; margin-right: auto;\">\n<thead><tr>\n<th>Permission</th>\n<th>What it grants</th>\n</tr></thead>\n<tbody>\n<tr>\n<td><code>Sites.Selected</code></td>\n<td>Read only the specific sites you later grant access to. The narrower option — prefer it if your policy allows.</td>\n</tr>\n<tr>\n<td><code>Sites.Read.All</code></td>\n<td>Read any SharePoint site in the tenant.</td>\n</tr>\n</tbody>\n</table></figure>"
+}

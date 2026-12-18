@@ -1,0 +1,7 @@
+{
+  "id": 55895814798739,
+  "title": "How to Display Salesforce Dashboards and Reports on OptiSigns",
+  "html_url": "https://support.optisigns.com/hc/en-us/articles/55895814798739-How-to-Display-Salesforce-Dashboards-and-Reports-on-OptiSigns",
+  "draft": false,
+  "body": "<p>For <strong>Callback URL</strong>, enter exactly this:</p><pre class=\"wysiwyg-code-block\"><code class=\"language-auto\">https://smallapp.optisigns.com/api/salesforce/integration/user-auth/callback\n</code></pre>"
+}
