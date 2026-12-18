@@ -2,10 +2,12 @@
 
 import re
 from pathlib import Path
-from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup, NavigableString, Tag
 from markdownify import markdownify
+
+MAX_SLUG_LEN = 80
 
 URL_ATTRS = {"a": "href", "img": "src", "iframe": "src", "video": "src", "source": "src"}
 
@@ -14,12 +16,18 @@ VIDEO_HOSTS = ("youtube.com", "youtube-nocookie.com", "youtu.be", "wistia.com", 
 
 ZERO_WIDTH_RE = re.compile("[\u200b\u200c\u200d\ufeff]")
 
-# A callout's first row is a short label such as "NOTE" or "IMPORTANT NOTE".
-# Longer first rows are real content, so the whole box is quoted unlabelled.
+# Callout boxes are one-column tables. The first row is a label ("NOTE",
+# "IMPORTANT NOTE", "Use Case") when it is short and either all caps or starts
+# with a known callout word; otherwise the box is quoted unlabelled.
 MAX_CALLOUT_LABEL_LEN = 40
-
-
-MAX_SLUG_LEN = 80
+LABEL_WORD_RE = re.compile(
+    r"^(?:note|tip|important|warning|caution|use case|plan required|for example)\b", re.I
+)
+# Single-cell boxes often start their text with the label: "NOTE: ...".
+INLINE_LABEL_RE = re.compile(r"^\s*(note|tip|important(?: note)?|warning|caution)\s*:\s*", re.I)
+BLOCK_TAGS = {"p", "div", "ul", "ol", "pre", "blockquote", "table", "figure", "hr",
+              "h1", "h2", "h3", "h4", "h5", "h6"}
+INLINE_WRAPPERS = {"strong", "b", "em", "i", "u", "span"}
 
 
 def filename(article: dict) -> str:
@@ -30,20 +38,31 @@ def filename(article: dict) -> str:
     return f"{article['id']}-{slug}.md" if slug else f"{article['id']}.md"
 
 
-def _slugify(text: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
-    return slug[:MAX_SLUG_LEN].rstrip("-")
-
-
 def to_markdown(article: dict) -> str:
     soup = BeautifulSoup(article.get("body") or "", "html.parser")
     for tag in soup.find_all(["script", "style", "noscript"]):
         tag.decompose()
+    # markdownify trims a trailing nbsp inside <strong> without moving it out,
+    # gluing the bold text to the next word, so turn nbsp into spaces first.
+    for text in soup.find_all(string=lambda s: "\xa0" in s):
+        text.replace_with(text.replace("\xa0", " "))
     _absolutise_urls(soup, article["html_url"])
     _convert_callouts(soup)
     _convert_embeds(soup)
     body = _tidy(markdownify(str(soup), heading_style="ATX", bullets="-"))
     return f"Article URL: {article['html_url']}\n\n# {article['title']}\n\n{body}\n"
+
+
+def write_article(article: dict, out_dir: Path) -> Path:
+    """Write the article's Markdown to `out_dir/<id>-<slug>.md`."""
+    path = out_dir / filename(article)
+    path.write_text(to_markdown(article), encoding="utf-8", newline="\n")
+    return path
+
+
+def _slugify(text: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return slug[:MAX_SLUG_LEN].rstrip("-")
 
 
 def _tidy(text: str) -> str:
@@ -58,22 +77,27 @@ def _tidy(text: str) -> str:
 def _absolutise_urls(soup: BeautifulSoup, base_url: str) -> None:
     """Resolve relative and protocol-relative URLs against the article URL.
 
-    Links lose their `ref` tracking parameter. In-page anchors (`#...`) are left alone so they keep pointing at the same
-    article.
+    Help Center links also lose their `ref` tracking parameter. In-page
+    anchors (`#...`) are left alone so they keep pointing at the same article.
     """
+    help_host = urlsplit(base_url).hostname
     for tag_name, attr in URL_ATTRS.items():
         for tag in soup.find_all(tag_name):
             url = tag.get(attr)
-            if url and not url.startswith("#"):
-                url = urljoin(base_url, url.strip())
-                tag[attr] = _strip_ref(url) if tag_name == "a" else url
+            if not url or url.startswith("#"):
+                continue
+            url = urljoin(base_url, url.strip())
+            parts = urlsplit(url)
+            if tag_name == "a" and parts.hostname == help_host and parts.path.startswith("/hc/"):
+                url = _strip_ref(url)
+            tag[attr] = url
 
 
 def _strip_ref(url: str) -> str:
-    """Drop the `ref` tracking parameter (e.g. `?ref=related`), keep the rest."""
+    """Drop the `ref` query parameter (e.g. `?ref=related`), keep the rest as is."""
     parts = urlsplit(url)
-    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k != "ref"]
-    return urlunsplit(parts._replace(query=urlencode(query)))
+    query = "&".join(p for p in parts.query.split("&") if p and not p.startswith("ref="))
+    return urlunsplit(parts._replace(query=query))
 
 
 def _convert_embeds(soup: BeautifulSoup) -> None:
@@ -95,35 +119,40 @@ def _convert_embeds(soup: BeautifulSoup) -> None:
 
 
 def _convert_callouts(soup: BeautifulSoup) -> None:
-    """Turn one-column tables into blockquotes.
+    """Turn one-column tables into blockquotes, `> **Note:** ...`.
 
     The Help Center editor renders NOTE/TIP/IMPORTANT boxes as a one-column
-    table (usually inside `figure.wysiwyg-table`) with a label row followed by
-    the text. Tables with more columns are data tables and are left for
-    markdownify to render as Markdown tables.
+    table (usually inside `figure.wysiwyg-table`). Tables with more columns
+    are data tables and are left for markdownify to render as Markdown tables.
     """
     for table in soup.find_all("table"):
-        rows = table.find_all("tr")
-        cells = [row.find_all(["td", "th"]) for row in rows]
-        if not rows or any(len(row_cells) != 1 for row_cells in cells):
+        rows = [row.find_all(["td", "th"]) for row in table.find_all("tr")]
+        if not rows or any(len(row) != 1 for row in rows):
             continue
-        box = table.parent if table.parent and table.parent.name == "figure" else table
-        cells = [row_cells[0] for row_cells in cells]
+        cells = [row[0] for row in rows]
 
         label = None
-        if len(cells) >= 2:
-            first = cells[0].get_text(" ", strip=True)
-            if len(first) <= MAX_CALLOUT_LABEL_LEN:
-                label = _normalise_label(first)
-                cells = cells[1:]
+        first = cells[0].get_text(" ", strip=True)
+        if len(cells) >= 2 and _is_label(first):
+            label = _normalise_label(first)
+            cells = cells[1:]
 
         quote = soup.new_tag("blockquote")
         for cell in cells:
-            for child in list(cell.contents):
-                quote.append(child.extract())
+            quote.append(_cell_as_block(soup, cell))
+            quote.append(NavigableString("\n"))
+        label = label or _take_inline_label(quote)
         if label:
             _prepend_label(soup, quote, label)
+
+        box = table.parent if table.parent and table.parent.name == "figure" else table
         box.replace_with(quote)
+
+
+def _is_label(text: str) -> bool:
+    return 0 < len(text) <= MAX_CALLOUT_LABEL_LEN and (
+        text.isupper() or bool(LABEL_WORD_RE.match(text))
+    )
 
 
 def _normalise_label(text: str) -> str:
@@ -131,22 +160,55 @@ def _normalise_label(text: str) -> str:
     return text.capitalize() if text.isupper() else text
 
 
+def _cell_as_block(soup: BeautifulSoup, cell: Tag) -> Tag:
+    """Move a cell's content into a block: the cell's own blocks are kept in a
+    div, inline content is wrapped in a paragraph so rows stay separate."""
+    has_blocks = any(isinstance(c, Tag) and c.name in BLOCK_TAGS for c in cell.children)
+    block = soup.new_tag("div" if has_blocks else "p")
+    for child in list(cell.contents):
+        block.append(child.extract())
+    return block
+
+
+def _first_text(node: Tag) -> NavigableString | None:
+    for text in node.find_all(string=True):
+        if text.strip():
+            return text
+    return None
+
+
+def _take_inline_label(quote: Tag) -> str | None:
+    """Remove a leading "NOTE:" from the quote's text and return it as a label."""
+    text = _first_text(quote)
+    match = INLINE_LABEL_RE.match(text) if text else None
+    if not match:
+        return None
+    wrapper = text.parent
+    text.replace_with(text[match.end():])
+    # Drop the now-empty <strong>NOTE: </strong> (and any wrappers around it).
+    while wrapper.name in INLINE_WRAPPERS and not wrapper.get_text(strip=True):
+        parent = wrapper.parent
+        wrapper.decompose()
+        wrapper = parent
+    return _normalise_label(match.group(1))
+
+
 def _prepend_label(soup: BeautifulSoup, quote: Tag, label: str) -> None:
     target = quote
-    for child in quote.contents:
-        if isinstance(child, NavigableString) and not child.strip():
-            continue
-        if isinstance(child, Tag) and child.name == "p":
-            target = child
-        break
+    while True:
+        first = next((c for c in target.children if not _is_blank(c)), None)
+        if not (isinstance(first, Tag) and first.name in {"p", "div"}):
+            break
+        target = first
+    while target.contents and _is_blank(target.contents[0]):
+        target.contents[0].extract()
+    if (text := _first_text(target)) is not None:
+        text.replace_with(text.lstrip())
     strong = soup.new_tag("strong")
     strong.string = f"{label}:"
     target.insert(0, NavigableString(" "))
     target.insert(0, strong)
 
 
-def write_article(article: dict, out_dir: Path) -> Path:
-    """Write the article's Markdown to `out_dir/<id>-<slug>.md`."""
-    path = out_dir / filename(article)
-    path.write_text(to_markdown(article), encoding="utf-8", newline="\n")
-    return path
+def _is_blank(node) -> bool:
+    return isinstance(node, NavigableString) and not node.strip()

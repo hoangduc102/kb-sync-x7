@@ -34,8 +34,34 @@ def test_single_cell_note_box_becomes_blockquote(load_article):
     md = to_markdown(load_article("embed_and_single_cell_note"))
 
     assert (
-        "> **NOTE:** The Video Wall option will only appear if an OptiSigns "
+        "> **Note:** The Video Wall option will only appear if an OptiSigns "
         "Pro Player is attached to the screen."
+    ) in md
+
+
+def test_label_row_callout_keeps_spacing_between_bold_words(load_article):
+    md = to_markdown(load_article("callout_edge_cases"))
+
+    assert (
+        "> **Note:** **4 Screens** are only available using the "
+        "**OptiSigns ProMax Player.** The regular Pro Player can handle 2 or 3 screens."
+    ) in md
+
+
+def test_one_column_table_without_label_word_is_quoted_unlabelled(load_article):
+    md = to_markdown(load_article("callout_edge_cases"))
+
+    assert "> Once created, Feeds:\n>\n> - Can be used like any other assets" in md
+    assert "**Once created, Feeds:**" not in md
+
+
+def test_one_column_table_rows_stay_separate_paragraphs(load_article):
+    md = to_markdown(load_article("callout_edge_cases"))
+
+    assert (
+        "> **Remove:** This option will delete selected asset(s) from the playlist.\n"
+        ">\n"
+        "> **Edit Duration:** You will be able to customize"
     ) in md
 
 
@@ -72,6 +98,20 @@ def test_article_links_drop_ref_query_and_stay_absolute(load_article):
         "(https://support.optisigns.com/hc/en-us/articles/360016247974)"
     ) in md
     assert "?ref=" not in md
+
+
+def test_ref_is_only_stripped_from_help_center_links():
+    article = {
+        "html_url": "https://support.optisigns.com/hc/en-us/articles/1-x",
+        "title": "x",
+        "body": '<p><a href="https://support.optisigns.com/hc/en-us/articles/2?ref=related#Setup">a</a> '
+        '<a href="https://www.facebook.com/groups/x?ref=share&amp;a=1">b</a></p>',
+    }
+
+    md = to_markdown(article)
+
+    assert "[a](https://support.optisigns.com/hc/en-us/articles/2#Setup)" in md
+    assert "[b](https://www.facebook.com/groups/x?ref=share&a=1)" in md
 
 
 def test_in_page_anchor_links_are_kept(load_article):

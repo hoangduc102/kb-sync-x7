@@ -1,0 +1,12 @@
+{
+  "id": 33382537925267,
+  "title": "Making a Video Wall with OptiSigns (Video Wall App)",
+  "html_url": "https://support.optisigns.com/hc/en-us/articles/33382537925267-Making-a-Video-Wall-with-OptiSigns-Video-Wall-App",
+  "draft": false,
+  "sources": [
+    33382537925267,
+    24338756617747,
+    28295074995859
+  ],
+  "body": "<figure class=\"wysiwyg-table\" style=\"width: 100%;\"><table><tbody>\n<tr><td><strong>NOTE</strong></td></tr>\n<tr><td>\n<strong>4 Screens </strong>are only available using the <strong>OptiSigns ProMax Player. </strong>The regular Pro Player can handle 2 or 3 screens.</td></tr>\n</tbody></table></figure><figure class=\"wysiwyg-table wysiwyg-table-align-left\" style=\"width: 100%;\"><table style=\"border-collapse: collapse; margin-left: 0px; margin-right: auto;\"><tbody>\n<tr><td style=\"width: 100%;\">Once created, Feeds:</td></tr>\n<tr><td style=\"width: 100%;\"><ul><li data-list-item-id=\"e4fb9ce4fba0c77c3163aaac39df017e2\">Can be used like any other assets in Playlist, Schedule or Split Screen.</li></ul></td></tr>\n<tr><td style=\"width: 100%;\"><ul><li data-list-item-id=\"eb8b1e9d2e4cad13ef8517d31da4b7213\">Can be cached to players local storage, so most Feeds will not depend on internet connection to play.</li></ul></td></tr>\n<tr><td style=\"width: 100%;\"><ul><li data-list-item-id=\"e8d3c081902f5d6a7c2f5768e256dd586\">That are curated YouTube feeds (Relax-Reel) <strong>will require</strong> internet connection to play.</li></ul></td></tr>\n</tbody></table></figure><figure class=\"wysiwyg-table wysiwyg-table-align-left\" style=\"width: 100%;\"><table style=\"border-collapse: collapse; margin-left: 0px; margin-right: auto;\"><tbody>\n<tr><td style=\"width: 100%;\">\n<strong><span class=\"wysiwyg-underline\">Remove:</span></strong> This option will delete selected asset(s) from the playlist.</td></tr>\n<tr><td style=\"width: 100%;\">\n<strong><span class=\"wysiwyg-underline\">Edit Duration:</span></strong> You will be able to customize the duration in seconds for all asset(s).</td></tr>\n</tbody></table></figure>"
+}
