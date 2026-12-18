@@ -137,3 +137,28 @@ def test_max_articles_truncates_and_stops_paging():
     assert [a["id"] for a in articles] == [1, 3]
     assert complete is True
     assert session.calls == [FIRST_URL]
+
+
+def test_client_errors_other_than_429_are_not_retried():
+    session = FakeSession(
+        {
+            FIRST_URL: [page(1, 2, [article(1)])],
+            page_url(2): [FakeResponse(404)],
+        }
+    )
+
+    articles, complete, failed = fetch(session)
+
+    assert [a["id"] for a in articles] == [1]
+    assert complete is False
+    assert failed == [2]
+    assert session.calls.count(page_url(2)) == 1
+
+
+def test_rate_limit_is_retried():
+    session = FakeSession({FIRST_URL: [FakeResponse(429), page(1, 1, [article(1)])]})
+
+    articles, complete, _ = fetch(session)
+
+    assert [a["id"] for a in articles] == [1]
+    assert complete is True
