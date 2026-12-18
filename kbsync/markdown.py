@@ -1,6 +1,7 @@
 """Convert Zendesk Help Center articles to clean Markdown files."""
 
 import re
+from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup, NavigableString, Tag
@@ -142,3 +143,10 @@ def _prepend_label(soup: BeautifulSoup, quote: Tag, label: str) -> None:
     strong.string = f"{label}:"
     target.insert(0, NavigableString(" "))
     target.insert(0, strong)
+
+
+def write_article(article: dict, out_dir: Path) -> Path:
+    """Write the article's Markdown to `out_dir/<id>-<slug>.md`."""
+    path = out_dir / filename(article)
+    path.write_text(to_markdown(article), encoding="utf-8", newline="\n")
+    return path
