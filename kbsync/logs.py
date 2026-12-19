@@ -10,30 +10,29 @@ FORMAT = "%(asctime)s %(levelname)s %(message)s"
 
 
 class RedactFilter(logging.Filter):
-    """Replace a secret in the message, its arguments and any exception text.
+    """Replace GEMINI_API_KEY in the message, its arguments and any exception text.
+
+    The key is read from the environment per record, so it is hidden even if
+    it is set (e.g. from `.env`) after logging was configured.
 
     Attach it to a handler (not a logger) so it sees records from every logger.
     The exception is rendered here, redacted, and stored in `exc_text`, which
     the formatter then uses as is.
     """
 
-    def __init__(self, secret: str):
-        super().__init__()
-        self.secret = secret
-
     def filter(self, record: logging.LogRecord) -> bool:
-        record.msg = self._redact(record.getMessage())
+        secret = os.environ.get("GEMINI_API_KEY")
+        if not secret:
+            return True
+        record.msg = record.getMessage().replace(secret, REDACTED)
         record.args = None
         if record.exc_info and not record.exc_text:
             record.exc_text = logging.Formatter().formatException(record.exc_info)
         if record.exc_text:
-            record.exc_text = self._redact(record.exc_text)
+            record.exc_text = record.exc_text.replace(secret, REDACTED)
         if record.stack_info:
-            record.stack_info = self._redact(record.stack_info)
+            record.stack_info = record.stack_info.replace(secret, REDACTED)
         return True
-
-    def _redact(self, text: str) -> str:
-        return text.replace(self.secret, REDACTED)
 
 
 def setup_logging(stream: TextIO | None = None, level: int = logging.INFO) -> None:
@@ -44,8 +43,7 @@ def setup_logging(stream: TextIO | None = None, level: int = logging.INFO) -> No
     """
     handler = logging.StreamHandler(stream or sys.stdout)
     handler.setFormatter(logging.Formatter(FORMAT))
-    if key := os.environ.get("GEMINI_API_KEY"):
-        handler.addFilter(RedactFilter(key))
+    handler.addFilter(RedactFilter())
     root = logging.getLogger()
     for old in root.handlers[:]:
         root.removeHandler(old)

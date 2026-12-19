@@ -51,3 +51,18 @@ def test_nothing_is_redacted_without_a_key(monkeypatch):
     finally:
         root.handlers[:], root.level = saved
     assert "INFO plain message" in stream.getvalue()
+
+
+def test_key_set_after_setup_is_still_hidden(monkeypatch):
+    # main.py may load .env after logging is configured.
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    root = logging.getLogger()
+    saved = root.handlers[:], root.level
+    stream = io.StringIO()
+    try:
+        setup_logging(stream=stream)
+        monkeypatch.setenv("GEMINI_API_KEY", KEY)
+        logging.getLogger("kbsync").error("bad key %s", KEY)
+    finally:
+        root.handlers[:], root.level = saved
+    assert KEY not in stream.getvalue()
