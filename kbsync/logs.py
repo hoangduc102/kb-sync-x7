@@ -51,5 +51,5 @@ def setup_logging(stream: TextIO | None = None, level: int = logging.INFO) -> No
         root.removeHandler(old)
     root.addHandler(handler)
     root.setLevel(level)
-    for name in ("httpx", "httpcore", "google_genai"):
+    for name in ("httpx", "httpx2", "httpcore", "google_genai"):
         logging.getLogger(name).setLevel(logging.WARNING)
