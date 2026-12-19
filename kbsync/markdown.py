@@ -1,6 +1,8 @@
 """Convert Zendesk Help Center articles to clean Markdown files."""
 
+import hashlib
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
@@ -8,6 +10,7 @@ from bs4 import BeautifulSoup, NavigableString, Tag
 from markdownify import markdownify
 
 MAX_SLUG_LEN = 80
+ARTICLE_URL_PREFIX = "Article URL: "
 
 URL_ATTRS = {"a": "href", "img": "src", "iframe": "src", "video": "src", "source": "src"}
 
@@ -30,6 +33,33 @@ BLOCK_TAGS = {"p", "div", "ul", "ol", "pre", "blockquote", "table", "figure", "h
 INLINE_WRAPPERS = {"strong", "b", "em", "i", "u", "span"}
 
 
+@dataclass(frozen=True)
+class LocalArticle:
+    """A Markdown file written by `write_article`, as uploaded to the store."""
+
+    article_id: str
+    url: str
+    content_hash: str  # sha256 hex of the file's bytes
+    path: Path
+
+    @property
+    def display_name(self) -> str:
+        return self.path.name
+
+    @classmethod
+    def from_file(cls, path: Path) -> "LocalArticle":
+        data = path.read_bytes()
+        first_line = data.split(b"\n", 1)[0].decode("utf-8")
+        if not first_line.startswith(ARTICLE_URL_PREFIX):
+            raise ValueError(f"{path.name}: first line is not '{ARTICLE_URL_PREFIX}<url>'")
+        return cls(
+            article_id=path.name.split("-", 1)[0].removesuffix(".md"),
+            url=first_line[len(ARTICLE_URL_PREFIX):].strip(),
+            content_hash=hashlib.sha256(data).hexdigest(),
+            path=path,
+        )
+
+
 def filename(article: dict) -> str:
     """`<id>-<slug>.md`, slug from the title, else from the article URL."""
     url_slug = (article.get("html_url") or "").rstrip("/").rsplit("/", 1)[-1]
@@ -50,7 +80,7 @@ def to_markdown(article: dict) -> str:
     _convert_callouts(soup)
     _convert_embeds(soup)
     body = _tidy(markdownify(str(soup), heading_style="ATX", bullets="-"))
-    return f"Article URL: {article['html_url']}\n\n# {article['title']}\n\n{body}\n"
+    return f"{ARTICLE_URL_PREFIX}{article['html_url']}\n\n# {article['title']}\n\n{body}\n"
 
 
 def write_article(article: dict, out_dir: Path) -> Path:

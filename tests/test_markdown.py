@@ -1,4 +1,4 @@
-from kbsync.markdown import filename, to_markdown
+from kbsync.markdown import LocalArticle, filename, to_markdown
 
 
 def test_starts_with_article_url_then_title(load_article):
@@ -206,3 +206,18 @@ def test_callout_in_a_table_without_figure_wrapper(load_article):
     assert md.splitlines()[4].startswith(
         "> **Note:** These instructions mainly apply to Android Oreo, Pie, 9.0, or later."
     )
+
+
+def test_local_article_is_read_back_from_its_file(tmp_path):
+    path = tmp_path / "123-x.md"
+    path.write_bytes(
+        b"Article URL: https://support.optisigns.com/hc/en-us/articles/123-x\n\n# T\n\nbody\n"
+    )
+
+    article = LocalArticle.from_file(path)
+
+    assert article.article_id == "123"
+    assert article.url == "https://support.optisigns.com/hc/en-us/articles/123-x"
+    assert article.content_hash == "634cbf70858837a09ba54a3f4d620d0ea28e9131aaf400f971611ede40ac4778"
+    assert article.path == path
+    assert article.display_name == "123-x.md"
