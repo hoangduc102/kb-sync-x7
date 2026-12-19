@@ -9,8 +9,8 @@ import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import datetime
-from typing import Callable, Iterable, TypeVar
+from datetime import datetime, timezone
+from typing import Callable, Iterable, Mapping, TypeVar
 
 import httpx2  # google-genai's HTTP transport
 from google import genai
@@ -93,14 +93,22 @@ class FileSearch:
         """Return the store's resource name.
 
         Uses `store_name` if given, else the store named `optibot-kb`, else
-        creates one (unless `create` is False, then returns None).
+        creates one. With `create=False` (dry run) a missing store gives None;
+        a missing named store is an error otherwise, as it cannot be created
+        under that name.
         """
         if self.store_name:
-            return self.client.file_search_stores.get(name=self.store_name).name
+            try:
+                return self.client.file_search_stores.get(name=self.store_name).name
+            except errors.ClientError as exc:
+                if exc.code in (403, 404) and not create:  # 403: "or it may not exist"
+                    return None
+                raise
         matches = [s for s in self.client.file_search_stores.list()
                    if s.display_name == STORE_DISPLAY_NAME]
         if matches:
-            matches.sort(key=lambda s: s.create_time or datetime.max)
+            latest = datetime.max.replace(tzinfo=timezone.utc)
+            matches.sort(key=lambda s: s.create_time or latest)
             if len(matches) > 1:
                 log.warning("%d stores named %s, using the oldest: %s",
                             len(matches), STORE_DISPLAY_NAME, matches[0].name)
@@ -131,42 +139,64 @@ class FileSearch:
                                   f"upload {article.display_name}")
 
     def upload_many(
-        self, store: str, articles: Iterable[LocalArticle], workers: int = UPLOAD_WORKERS
+        self,
+        store: str,
+        articles: Iterable[LocalArticle],
+        labels: Mapping[str, str] | None = None,
+        workers: int = UPLOAD_WORKERS,
     ) -> UploadReport:
-        """Upload files on a small thread pool, logging one line per file and
-        the totals. Failures are collected, not raised."""
-        report = UploadReport()
+        """Upload files on a small thread pool. Failures are collected, not raised.
 
-        def one(article: LocalArticle) -> tuple[LocalArticle, str | Exception]:
+        Logs `<action> <article_id> <display_name>` per file, the action taken
+        from `labels` by article id (`added`/`updated`, default `uploaded`),
+        or `failed ...` on error, then the totals.
+        """
+        report = UploadReport()
+        labels = labels or {}
+
+        def upload_one(article: LocalArticle) -> tuple[LocalArticle, str | Exception]:
             try:
                 return article, self.upload(store, article)
             except Exception as exc:  # noqa: BLE001 - reported per file
                 return article, exc
 
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            for article, result in pool.map(one, articles):
+            for article, result in pool.map(upload_one, articles):
                 if isinstance(result, Exception):
                     report.failed.append((article, result))
-                    log.error("upload failed %s %s: %s",
+                    log.error("failed %s %s: %s",
                               article.article_id, article.display_name, result)
                     continue
                 chunks = estimate_chunks(article.path.read_text(encoding="utf-8"))
                 report.uploaded.append((article, result))
                 report.chunks_estimated += chunks
-                log.info("uploaded %s %s chunks_estimated=%d",
+                log.info("%s %s %s chunks_estimated=%d",
+                         labels.get(article.article_id, "uploaded"),
                          article.article_id, article.display_name, chunks)
         log.info("upload totals: files_uploaded=%d chunks_estimated=%d failed=%d",
                  len(report.uploaded), report.chunks_estimated, len(report.failed))
         return report
 
     def delete_document(self, name: str) -> None:
-        """Delete a document and its chunks (`force=True`)."""
-        self._with_retries(
-            lambda: self.client.file_search_stores.documents.delete(
-                name=name, config=types.DeleteDocumentConfig(force=True)
-            ),
-            f"delete {name}",
-        )
+        """Delete a document and its chunks (`force=True`).
+
+        A 404 on a retry means an earlier attempt deleted it after all.
+        """
+        attempts = 0
+
+        def delete() -> None:
+            nonlocal attempts
+            attempts += 1
+            try:
+                self.client.file_search_stores.documents.delete(
+                    name=name, config=types.DeleteDocumentConfig(force=True)
+                )
+            except errors.ClientError as exc:
+                if exc.code != 404 or attempts == 1:
+                    raise
+                log.info("%s already deleted", name)
+
+        self._with_retries(delete, f"delete {name}")
 
     def _upload_once(self, store: str, article: LocalArticle) -> str:
         operation = self.client.file_search_stores.upload_to_file_search_store(
