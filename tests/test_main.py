@@ -176,9 +176,9 @@ def test_dry_run_exits_0_even_if_a_deletion_guard_would_trip(tmp_path, caplog):
 
 def test_config_reads_the_optional_settings():
     cfg = main.load_config({"GEMINI_API_KEY": "k", "MAX_ARTICLES": "20",
-                            "FORCE_UPDATE_IDS": "1, 2,", "RUN_SOURCE": "railway"})
+                            "FORCE_UPDATE_IDS": "1, 2,", "RUN_SOURCE": "github"})
 
-    assert cfg == main.Config(max_articles=20, force_ids={"1", "2"}, run_source="railway")
+    assert cfg == main.Config(max_articles=20, force_ids={"1", "2"}, run_source="github")
 
 
 def test_config_defaults():
