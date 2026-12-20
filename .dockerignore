@@ -1,0 +1,10 @@
+.env
+.venv
+articles/
+docs/
+.git
+.github/
+.claude/
+CLAUDE.md
+__pycache__/
+.pytest_cache/
