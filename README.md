@@ -18,7 +18,7 @@ cp .env.sample .env   # set GEMINI_API_KEY; the other variables are optional
 ```bash
 python main.py                    # one sync: fetch, upload the delta, delete removed articles
 python main.py --dry-run          # print the plan, write nothing
-MAX_ARTICLES=20 python main.py    # quick run on the first 20 articles (no deletes)
+MAX_ARTICLES=20 python main.py    # quick run on the first 20 articles (no orphan deletes)
 python ask.py                     # "How do I add a YouTube video?"
 python ask.py "How do I set up a video wall?"
 python -m pytest
@@ -26,15 +26,15 @@ python -m pytest
 
 Every sync ends with one line, e.g.
 `SUMMARY source=github fetched=399 added=0 updated=0 skipped=399 deleted=0 dedup_removed=0 failed=0 files_uploaded=0 chunks_estimated=0 duration_s=7.7`.
-Exit code 0 means the run was clean; 1 a failure or a tripped safety guard; 2 a config error.
+Exit code 0 means the run was clean; 1 a failed upload or delete, an incomplete fetch, a tripped safety guard or a crash; 2 a config error.
 
 ## Docker
 
 ```bash
-docker build -t kbsync . && docker run --rm -e GEMINI_API_KEY kbsync
+docker build -t kbsync . && docker run --rm --env-file .env kbsync
 ```
 
-Runs one sync and exits.
+Runs one sync and exits. Keep values in `.env` unquoted (Docker keeps quotes), or pass `-e GEMINI_API_KEY=...` instead.
 
 ## Daily job and logs
 

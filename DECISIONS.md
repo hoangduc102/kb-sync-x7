@@ -84,7 +84,8 @@ Deleting orphans is the only step that can wipe the store, so it is guarded, in 
 | An upload or delete failed after retries | 1 |
 | Zendesk fetch incomplete | 1 |
 | 90% guard tripped | 1 |
-| `--dry-run` with Zendesk and the store readable | 0 |
+| Unexpected crash | 1 |
+| `--dry-run` with a complete fetch and the store readable (even if a guard would trip) | 0 |
 | Missing `GEMINI_API_KEY` or bad config | 2 |
 
 A non-zero exit turns the scheduled job red, so a skipped deletion is visible rather than silent. The API key is never logged: a logging filter redacts its value from every record, tracebacks included.
