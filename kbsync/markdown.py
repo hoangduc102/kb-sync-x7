@@ -4,6 +4,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Iterable
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup, NavigableString, Tag
@@ -11,6 +12,7 @@ from markdownify import markdownify
 
 MAX_SLUG_LEN = 80
 ARTICLE_URL_PREFIX = "Article URL: "
+ARTICLE_FILE_RE = re.compile(r"^\d+(-[a-z0-9-]+)?\.md$")  # `<id>-<slug>.md`
 
 URL_ATTRS = {"a": "href", "img": "src", "iframe": "src", "video": "src", "source": "src"}
 
@@ -88,6 +90,19 @@ def write_article(article: dict, out_dir: Path) -> Path:
     path = out_dir / filename(article)
     path.write_text(to_markdown(article), encoding="utf-8", newline="\n")
     return path
+
+
+def write_articles(articles: Iterable[dict], out_dir: Path) -> list[Path]:
+    """Replace the article files in `out_dir` with one file per article.
+
+    Only files this module wrote (`<id>-<slug>.md`) are removed first, so a
+    stale article never lingers in the export.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for stale in out_dir.glob("*.md"):
+        if ARTICLE_FILE_RE.match(stale.name):
+            stale.unlink()
+    return [write_article(article, out_dir) for article in articles]
 
 
 def _slugify(text: str) -> str:
