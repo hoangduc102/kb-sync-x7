@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from dotenv import load_dotenv
 from google import genai
+from google.genai import types
 
 from kbsync.logs import setup_logging
 from kbsync.store import FileSearch
@@ -29,6 +30,9 @@ REQUEST_TIMEOUT_S = 120
 # Checked 2026-12-20: listed by models.list, named in the File Search supported
 # models table, and answered a real file_search request with citations.
 DEFAULT_MODEL = "gemini-3.6-flash"
+# The SDK's default retry list without 429: once the free daily quota is used
+# up, the API asks to retry in hours and the SDK would sleep that long.
+RETRY_STATUS_CODES = [408, 500, 502, 503, 504, 529]
 
 log = logging.getLogger("ask")
 
@@ -43,6 +47,12 @@ class Reply:
 
     answer: str
     citations: tuple[str, ...]
+
+
+def make_client(api_key: str) -> genai.Client:
+    """A client that retries server errors but fails at once on 429."""
+    retry = types.HttpRetryOptions(attempts=5, http_status_codes=RETRY_STATUS_CODES)
+    return genai.Client(api_key=api_key, http_options=types.HttpOptions(retry_options=retry))
 
 
 def ask(client: genai.Client, store: str, question: str, model: str) -> Reply:
@@ -101,7 +111,8 @@ def main(argv: list[str]) -> int:
         log.error("GEMINI_API_KEY is not set")
         return 2
     try:
-        file_search = FileSearch.from_env()
+        file_search = FileSearch(make_client(os.environ["GEMINI_API_KEY"]),
+                                 store_name=os.environ.get("FILE_SEARCH_STORE_NAME") or None)
         store = file_search.find_or_create_store(create=False)
         if store is None:
             if file_search.store_name:
@@ -111,8 +122,12 @@ def main(argv: list[str]) -> int:
                 log.error("no File Search store found; run main.py first")
             return 2
         reply = ask(file_search.client, store, question, model)
-    except Exception:
-        log.exception("ask failed (model=%s)", model)
+    except Exception as exc:
+        if getattr(exc, "status_code", None) == 429:
+            log.error("rate limit or daily quota reached for %s; try another model "
+                      "with GEMINI_MODEL: %s", model, exc)
+        else:
+            log.exception("ask failed (model=%s)", model)
         return 1
     print(format_reply(question, reply))
     return 0

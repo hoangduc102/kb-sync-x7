@@ -80,3 +80,12 @@ def test_ask_rejects_an_interaction_that_did_not_complete():
 
     with pytest.raises(ask.AskError, match="failed"):
         ask.ask(client, "fileSearchStores/kb", "q", model="m-1")
+
+
+def test_client_does_not_retry_rate_limits():
+    # On a used-up daily quota the API asks to retry in hours; retrying 429
+    # made ask.py sleep that long instead of failing.
+    retry = ask.make_client("test-key")._api_client._http_options.retry_options
+
+    assert 429 not in retry.http_status_codes
+    assert 503 in retry.http_status_codes
