@@ -94,7 +94,7 @@ A non-zero exit turns the scheduled job red, so a skipped deletion is visible ra
 
 The job runs once a day (`cron: "0 2 * * *"`, 02:00 UTC) on a GitHub-hosted runner, plus manual `workflow_dispatch`. It builds the Docker image and runs it once; the image is not pushed anywhere. Reasons:
 
-- Logs are public on the [workflow page](https://github.com/hoangduc102/kb-sync-x7/actions/workflows/daily-sync.yml), no login needed. `run.log` is also kept as an artifact for 30 days.
+- Logs are on the [workflow page](https://github.com/hoangduc102/kb-sync-x7/actions/workflows/daily-sync.yml): the run list is public, reading a log needs any GitHub login. `run.log` is also kept as an artifact for 30 days.
 - The API key is a repository secret.
 - No server to keep running for a job that takes seconds to minutes a day.
 - `concurrency` with `cancel-in-progress: false` stops two runs from writing to the store at once.

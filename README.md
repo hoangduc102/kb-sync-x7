@@ -21,6 +21,7 @@ python main.py --dry-run          # print the plan, write nothing
 MAX_ARTICLES=20 python main.py    # quick run on the first 20 articles (no orphan deletes)
 python ask.py                     # "How do I add a YouTube video?"
 python ask.py "How do I set up a video wall?"
+GEMINI_MODEL=gemini-3.5-flash-lite python ask.py   # if the free daily quota of the default model is used up (429)
 python -m pytest
 ```
 
@@ -38,7 +39,7 @@ Runs one sync and exits. Keep values in `.env` unquoted (Docker keeps quotes), o
 
 ## Daily job and logs
 
-GitHub Actions runs the image every day at 02:00 UTC. Logs of every run are public, no login needed:
+GitHub Actions runs the image every day at 02:00 UTC. The run list is public; the logs themselves can be read by anyone signed in to GitHub:
 **https://github.com/hoangduc102/kb-sync-x7/actions/workflows/daily-sync.yml**
 
 Each run also keeps its output as a `run-log` artifact for 30 days (downloading it needs a GitHub login).
